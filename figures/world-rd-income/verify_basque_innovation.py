@@ -43,12 +43,14 @@ def verify():
         book.close()
     assert region['current'] == 'UNK' and region['region']
     assert not {'patents', 'patentsNonresident', 'publications'} & region['series'].keys()
+    # Spot checks against Eustat's 20/25 Nov 2026 releases (every cell is also re-read from the raw files above).
     assert region['series']['researchersTotal']['2024']['v'] == 17296.2
+    assert region['series']['researchersTotal']['2025']['v'] == 17842.1
     assert region['series']['researchersTotal']['2000']['v'] == 5494
-    assert region['indicatorMetadata']['researchersTotal']['updated'] == '2025-11-14'
+    assert region['indicatorMetadata']['researchersTotal']['updated'] == '2026-11-20'
     assert region['indicatorMetadata']['population']['updated'] == ''
-    assert region['contextIndicators']['pctPatents']['series']['2022']['v'] == 1.32746063252974
-    assert region['contextIndicators']['internationalPublications']['series']['2024']['v'] == 2003.02395459515
+    assert region['contextIndicators']['pctPatents']['series']['2022']['v'] == 1.37894844206889
+    assert region['contextIndicators']['internationalPublications']['series']['2024']['v'] == 2008.3808272172
     # Independently check every loaded WDI population record, including missing cells.
     observations = json.loads((ROOT / 'data/income_raw/population.json').read_text('utf-8'))[1]
     population_checks = 0
