@@ -12,6 +12,12 @@ from sector_field_rd import FLAGS
 BASQUE = {'060': 'LMT', '080': 'LMT', '100': 'LMT', '120': 'LMT',
           '140': 'MHT', '160': 'MHT', '180': 'MHT', '200': 'MHT', '220': 'MHT', '260': 'MHT',
           '320': 'OTH', '340': 'KIS', '360': 'KIS'}
+RIE_YEAR = 2024  # National Survey of RIE edition used for the Singapore industry block
+RIE_FILE = f'singapore_rie_{RIE_YEAR}.xlsx'
+RIE_LABELS = ['Primary Industries & Construction', 'Manufacturing', 'Biomedical Manufacturing', 'Chemicals', 'Electronics',
+              'Precision Engineering', 'Transport Engineering', 'General Manufacturing', 'Services', 'R&D',
+              'Financial Intermediation & Other Business Activities', 'Information & Communications',
+              'Wholesale & Retail Trade', 'All Other Services', 'Total']  # Table 3.1 rows 5-19; mappings depend on this order
 SINGAPORE = {'RIE_09': 'MHT', 'RIE_12': 'LMT', 'RIE_14': 'KIS', 'RIE_16': 'KIS', 'RIE_17': 'LIS'}
 SCOPE = {'EUSTAT_NATIVE': 'companies + PNPI', 'SGP_RIE': 'BERD; science and technology only'}
 CRITERIA = 'main activity; reviewed native branch labels; partial class coverage'
@@ -65,25 +71,27 @@ def native_components(raw):
             assert coords['naturaleza'] == '10'
             rows.append(base('ES-PV', year, 'EUSTAT_NATIVE', code, labels['rama de actividad'], value, 3, 0,
                              'eustat_rd_industry.json', i, flag=flag))
-    book = load_workbook(raw / 'singapore_rie_2023.xlsx', read_only=True, data_only=True)
-    assert 'List of Tables (2023)' in book.sheetnames and book['Table 5.1']['A37'].value == 2023
+    book = load_workbook(raw / RIE_FILE, read_only=True, data_only=True)
+    last = 14 + RIE_YEAR - 2000  # Table 5.1 row of the survey year (row 14 = 2000)
+    assert f'List of Tables ({RIE_YEAR})' in book.sheetnames and book['Table 5.1'][f'A{last}'].value == RIE_YEAR
     sheet = book['Table 3.1']
     assert sheet['J3'].value == 'Total' and 'R&D Expenditure' in sheet['J4'].value and '$ million' in sheet['J4'].value
     for i in range(5, 20):
         label, value = sheet[f'A{i}'].value.strip(), sheet[f'J{i}'].value
+        assert label == RIE_LABELS[i - 5], f'RIE Table 3.1 layout changed at row {i}: {label}'
         assert isinstance(value, (int, float)) and value >= 0
-        rows.append(base('SGP', 2023, 'SGP_RIE', f'RIE_{i:02}', label, value, 6, 2,
-                         'singapore_rie_2023.xlsx', i, 'Table 3.1', f'J{i}'))
-    assert sheet['J19'].value == book['Table 5.1']['I37'].value
+        rows.append(base('SGP', RIE_YEAR, 'SGP_RIE', f'RIE_{i:02}', label, value, 6, 2,
+                         RIE_FILE, i, 'Table 3.1', f'J{i}'))
+    assert sheet['J19'].value == book['Table 5.1'][f'I{last}'].value
     history = book['Table 5.1']
     assert history['I3'].value == 'Private Sector R&D Expenditure ($m)'
-    for i in range(14, 38):
+    for i in range(14, last + 1):
         year, value = history[f'A{i}'].value, history[f'I{i}'].value
         assert year == 2000 + i - 14 and isinstance(value, (int, float)) and value >= 0
-        # The historical sheet retains more precision than the 2023 industry table.
+        # The historical sheet retains more precision than the industry table.
         decimals = max(0, -Decimal(str(value)).as_tuple().exponent)
         rows.append(base('SGP', year, 'SGP_RIE', 'RIE_TOTAL', 'Private-sector R&D total (time series)', value, 6, decimals,
-                         'singapore_rie_2023.xlsx', i, 'Table 5.1', f'I{i}'))
+                         RIE_FILE, i, 'Table 5.1', f'I{i}'))
     book.close()
     return rows
 

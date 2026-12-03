@@ -17,6 +17,7 @@ from broad_sectors import DATA, write
 from government_industry_sources import RAW
 from industry_data import digest, read_csv
 from rd_industry_mapping import Classification, cover
+from rd_industry_native import RIE_YEAR
 
 
 class Tables(HTMLParser):
@@ -155,7 +156,7 @@ def extract():
             note='Not all-business BERD. Excludes smaller industrial enterprises and nonindustrial businesses. Industry R&D / revenue intensity is not R&D / GVA.')
     # Existing Eustat/RIE archives are already independently extracted with source locators.
     for r in read_csv(DATA/'rd_industry_components.csv'):
-        if (r['iso3'],r['year']) not in [('SGP','2023'),('ES-PV','2024')] or r['source'] not in ['SGP_RIE','EUSTAT_NATIVE']: continue
+        if (r['iso3'],r['year']) not in [('SGP',str(RIE_YEAR)),('ES-PV','2024')] or r['source'] not in ['SGP_RIE','EUSTAT_NATIVE']: continue
         add(r['iso3'],int(r['year']),'BERD',r['source'],r['activity_code'],r['activity_label'],r['value_reported'],int(r['unit_multiplier']),r['currency'],
             'rd_industry_raw/'+r['source_file'],r['source_sheet']+'!'+r['source_cell'] if r['source_sheet'] else 'record '+r['raw_record'],r['scope'],
             '; '.join(r[k] for k in ['OBS_STATUS','CONF_STATUS'] if r.get(k)),note=r['eligibility_note'])

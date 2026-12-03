@@ -30,8 +30,9 @@ SOURCES = {
     'eustat_technology_definition.html': 'https://en.eustat.eus/documentos/elem_27063/definicion.html',
     # The A*STAR page is descriptive, not a data input; retain the survey's
     # source workbook and PDFs below rather than making page markup a build dependency.
-    'singapore_rie_2023.xlsx': ASTAR_RIE_ASSETS + 'ea269952-e9da-4d95-a7a6-b19f20746fab.xlsx',
-    'singapore_rie_2023.pdf': ASTAR_RIE_ASSETS + '5bf00b35-2e46-42f7-89e2-fb262d2b3b56.pdf',
+    # National Survey of RIE 2024 (published Dec 2026; replaced the 2023 files, which A*STAR removed).
+    'singapore_rie_2024.xlsx': ASTAR_RIE_ASSETS + '2fef41cc-f7c6-4a04-8ecd-eb6cd7fedbfa.xlsx',
+    'singapore_rie_2024.pdf': ASTAR_RIE_ASSETS + '3116d931-bd58-4d99-930f-70786d70d392.pdf',
     'singapore_rie_notes.pdf': ASTAR_RIE_ASSETS + 'a616e021-2b13-472d-aed9-a2bc1249cc7b.pdf',
     'wb_exchange_history.json': 'https://api.worldbank.org/v2/country/all/indicator/PA.NUS.FCRF?source=2&date=2000:2025&format=json&per_page=20000&footnote=y',
     'wb_exchange_metadata.json': 'https://api.worldbank.org/v2/indicator/PA.NUS.FCRF?source=2&format=json',

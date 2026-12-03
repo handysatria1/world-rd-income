@@ -10,7 +10,7 @@ const OfficialIndustries=(()=>{
     const iso=economy.value,metric=$('official-metric').value,source=$('official-source'),old=source.value;
     const common=state.year==='common'?[...new Set(data.rows.filter(r=>r.metric===metric&&r.amount_local!==null).map(r=>r.year))].sort((a,b)=>b-a).find(y=>state.ids.length&&state.ids.every(id=>data.rows.some(r=>r.iso3===id&&r.metric===metric&&r.year===y&&r.amount_local!==null))):null;
     const available=data.rows.filter(r=>r.iso3===iso&&r.metric===metric&&(state.year==='latest'||r.year===(state.year==='common'?common:Number(state.year))));
-    const names={'SingStat M354861':'SingStat · manufacturing industries','SingStat M355181':'SingStat · manufacturing clusters','SingStat M015731':'SingStat · national accounts','SGP_RIE':'A*STAR · RIE 2023','EUSTAT_NATIVE':'Eustat · companies + PNPI'};
+    const names={'SingStat M354861':'SingStat · manufacturing industries','SingStat M355181':'SingStat · manufacturing clusters','SingStat M015731':'SingStat · national accounts','SGP_RIE':'A*STAR · RIE 2024','EUSTAT_NATIVE':'Eustat · companies + PNPI'};
     const sources=[...new Set(available.map(r=>r.source))];source.replaceChildren(...sources.map(s=>new Option(names[s]||s,s)));source.value=sources.includes(old)?old:sources[0]||'';
     const candidates=available.filter(r=>r.source===source.value),year=Math.max(...candidates.map(r=>r.year));
     selected=candidates.filter(r=>r.year===year);

@@ -116,7 +116,7 @@ el("csv").onclick=()=>saveCsv(csvRows,filename()+".csv");el("native-csv").onclic
 el("print").onclick=()=>window.print();el("clear").onclick=()=>{selected=[];choose();render();};el("reset").onclick=()=>{selected=data.defaults.slice();el("year").value=String(data.defaultYear);choose();render();};el("search").addEventListener("input",choices);
 for(let y=2025;y>=2000;y--){const o=document.createElement("option");o.value=y;o.textContent=y;el("year").append(o);}el("year").value=String(data.defaultYear);
 data.groups.forEach((g,i)=>{const o=document.createElement("option");o.value=i;o.textContent=g.label;el("group").append(o);});
-el("coverage-note").textContent="Singapore: RIE 2023 adds partial MHT, LMT, KIS and LIS values. RIE totals fill 2014–2022; those years have no industry split. Original OECD detail is retained through 2013. Use 2023 to see the workbook’s industry values.";
+el("coverage-note").textContent="Singapore: RIE 2024 adds partial MHT, LMT, KIS and LIS values. RIE totals fill 2014–2023; those years have no industry split. Original OECD detail is retained through 2013. Use 2024 to see the workbook’s industry values.";
 el('comparison-layout').addEventListener('change',()=>{titles.comparison=el('comparison-layout').value==='horizontal'?'GVA and business R&D · sector shares':'R&D, GVA and employment shares';el('title-input').value=titles.comparison;render();});
 el("kind").addEventListener("change",()=>{el("title-input").value=titles[el("kind").value];render();});for(const id of["year","unit","group","decimals"])el(id).addEventListener("change",render);el("title-input").addEventListener("input",render);choose();render();
 el('coverage-close').onclick=()=>el('coverage-inspector').hidden=true;

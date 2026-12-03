@@ -8,7 +8,7 @@ from broad_sectors import DATA, GROUPS, DISPLAY, write
 from industry_data import read_csv, digest
 from rd_industry_sources import RAW, SOURCES
 from rd_industry_mapping import Classification, aggregate
-from rd_industry_native import native_components, aggregate_native, mapping_note, SCOPE, CRITERIA
+from rd_industry_native import native_components, aggregate_native, mapping_note, SCOPE, CRITERIA, RIE_YEAR
 from sector_field_rd import FLAGS, normalized_value
 
 OUTPUTS = ['rd_industry_annual.csv', 'rd_economy_joined.csv', 'rd_economy_context.csv',
@@ -95,7 +95,7 @@ def build():
     for key, cells in native_blocks.items():
         # Select a coherent native block; never combine different vintages/classifications.
         # Retain all original OECD cells in the source-component download.
-        if key[0] == 'ES-PV' or key == ('SGP', 2023) or not any(r['amount_local'] is not None for r in blocks[key].values()):
+        if key[0] == 'ES-PV' or key == ('SGP', RIE_YEAR) or not any(r['amount_local'] is not None for r in blocks[key].values()):
             blocks[key] = cells
     annual, coverage, view = [], [], []
     economies = sorted(set(c['iso'] for c in sector['countries']) | {k[0] for k in blocks})
@@ -111,7 +111,7 @@ def build():
             currency = next(iter(currencies), '')
             fx = conversion(iso, year, currency) if currency else {}
             rate = fx.get('local_per_usd')
-            total_code = '000' if basque else ('RIE_19' if year == 2023 else 'RIE_TOTAL') if source == 'SGP_RIE' else '_T'
+            total_code = '000' if basque else ('RIE_19' if year == RIE_YEAR else 'RIE_TOTAL') if source == 'SGP_RIE' else '_T'
             total_row = cells.get(total_code, {})
             total = total_row.get('amount_local')
             native_leaves = [r['amount_local'] for c, r in cells.items()
@@ -157,7 +157,7 @@ def build():
                        'value_status': ('derived_partial_native_branches' if native_source else 'derived_disjoint_public_components') if result else 'not_derived',
                        'note': 'Partial assigned amounts are not full sector totals. U is excluded; unsplittable S-U aggregates remain unallocated.' if not native_source else
                                'Native branch labels support partial groups only; class lists are unresolved, not empty coverage. Mixed branches remain unallocated. '
-                               + ('Companies include PNPI; allocations begin 2003.' if basque else 'S&T R&D excludes social sciences/humanities. Industry detail is 2023 only; other RIE years provide totals only.')}
+                               + ('Companies include PNPI; allocations begin 2003.' if basque else f'S&T R&D excludes social sciences/humanities. Industry detail is {RIE_YEAR} only; other RIE years provide totals only.')}
                 annual.append(row)
                 rd_rows.append(row)
             coverage.append({'iso3': iso, 'economy': country_names[iso], 'year': year, 'rd_source': source, 'rd_scope': scope,

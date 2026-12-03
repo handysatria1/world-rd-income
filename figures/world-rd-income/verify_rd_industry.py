@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 from openpyxl import load_workbook
 from basque_rd import px_rows
 from industry_data import read_csv, digest
+from rd_industry_native import RIE_FILE, RIE_YEAR  # survey edition only; values are re-read from the workbook here
 
 DATA = Path(__file__).parent / 'data'
 RAW = DATA / 'rd_industry_raw'
@@ -71,7 +72,7 @@ def verify():
                'KIS': prefixes(*'JKMP'), 'LIS': prefixes(*'GHILNOQRST'), 'UTL': prefixes(*'DE'), 'OTH': prefixes(*'ABF')}
     raw = read_csv(RAW / 'oecd_berd_industry.csv')
     basque = list(px_rows(RAW / 'eustat_rd_industry.json'))
-    rie = load_workbook(RAW / 'singapore_rie_2023.xlsx', read_only=True, data_only=True)
+    rie = load_workbook(RAW / RIE_FILE, read_only=True, data_only=True)
     components = read_csv(DATA / 'rd_industry_components.csv')
     cells = {}
     for r in components:
@@ -97,7 +98,7 @@ def verify():
             assert (r['aggregation_eligible'] == 'True') == (r['activity_code'] in native_groups['EUSTAT_NATIVE'] and value is not None and not flag and int(r['year']) >= 2003)
         else:
             assert r['source'] == 'SGP_RIE' and r['iso3'] == 'SGP' and r['currency'] == 'SGD'
-            assert r['source_file'] == 'singapore_rie_2023.xlsx'
+            assert r['source_file'] == RIE_FILE
             s = rie[r['source_sheet']]
             value = s[r['source_cell']].value
             close(r['value_reported'], value)
@@ -106,7 +107,7 @@ def verify():
                 assert r['source_sheet'] == 'Table 5.1' and r['source_cell'] == f'I{record + 1}'
                 assert int(r['year']) == s[f'A{record + 1}'].value
             else:
-                assert r['year'] == '2023' and r['source_sheet'] == 'Table 3.1' and 5 <= record + 1 <= 19
+                assert r['year'] == str(RIE_YEAR) and r['source_sheet'] == 'Table 3.1' and 5 <= record + 1 <= 19
                 assert r['activity_code'] == f'RIE_{record + 1:02}' and r['source_cell'] == f'J{record + 1}'
                 assert r['activity_label'] == s[f'A{record + 1}'].value.strip()
             assert (r['aggregation_eligible'] == 'True') == (r['activity_code'] in native_groups['SGP_RIE'])
@@ -248,12 +249,13 @@ def verify():
     singapore_last = max(int(r['year']) for r in components if r['iso3'] == 'SGP' and r['amount_local'])
     assert not any(r['assigned_rd_local'] for r in annual if r['iso3'] == 'SGP' and int(r['year']) > singapore_last)
     assert not any(r['group_complete'] == 'True' for r in annual if r['iso3'] == 'ES-PV')
-    assert all(not r['assigned_rd_local'] for r in annual if r['iso3'] == 'SGP' and 2014 <= int(r['year']) <= 2022)
+    assert all(not r['assigned_rd_local'] for r in annual if r['iso3'] == 'SGP' and 2014 <= int(r['year']) <= RIE_YEAR - 1)
     assert all(r['group_complete'] == 'False' for r in annual if r['rd_source'] == 'SGP_RIE')
-    close(aindex['SGP', '2023', 'KIS']['assigned_rd_local'], 2316260000)
-    close(aindex['SGP', '2023', 'LIS']['assigned_rd_local'], 1438530000)
-    close(aindex['SGP', '2022', 'MHT']['reported_rd_total_local'], 8130090000)
-    close(aindex['SGP', '2023', 'MHT']['reported_rd_total_local'], 8955990000)
+    # RIE 2024 appendix: KIS = R&D (J14) + information & communications (J16); LIS = wholesale & retail (J17).
+    close(aindex['SGP', '2024', 'KIS']['assigned_rd_local'], 2832910000)
+    close(aindex['SGP', '2024', 'LIS']['assigned_rd_local'], 1150980000)
+    close(aindex['SGP', '2023', 'MHT']['reported_rd_total_local'], 8981340000)  # Table 5.1 I37 (revised in the 2024 edition)
+    close(aindex['SGP', '2024', 'MHT']['reported_rd_total_local'], 9555350000)
     close(aindex['ES-PV', '2022', 'MHT']['assigned_rd_local'], 321839000)
     close(aindex['ES-PV', '2024', 'KIS']['assigned_rd_local'], 726150000)
     close(aindex['USA', '2022', 'MHT']['assigned_rd_local'], 335921000000)

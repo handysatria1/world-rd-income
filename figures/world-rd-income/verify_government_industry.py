@@ -49,8 +49,8 @@ def verify():
     same(by['SingStat M354861',2025,'1']['amount_local'],132813.8e6)
     same(by['SingStat M015731',2025,'1.1.1']['amount_local'],137611.7e6)
     assert by['SingStat M354861',2025,'1']['scope']!=by['SingStat M015731',2025,'1.1.1']['scope']
-    same(sum(r['amount_local'] for r in rows if r['source']=='SGP_RIE' and r['activity_code'] in [f'RIE_{n:02}' for n in range(7,13)]),4338.59e6)
-    same(by['SGP_RIE',2023,'RIE_19']['amount_local'],8955.99e6)
+    same(sum(r['amount_local'] for r in rows if r['source']=='SGP_RIE' and r['activity_code'] in [f'RIE_{n:02}' for n in range(7,13)]),4508.41e6)  # RIE 2024 Table 3.1 J7:J12
+    same(by['SGP_RIE',2024,'RIE_19']['amount_local'],9555.35e6)
     ncses=load_workbook(BytesIO(ZipFile(DATA/'government_industry_raw/ncses_berd_2024_tables.zip').read('nsf27300-tab065.xlsx')),read_only=True,data_only=True).worksheets[0]
     for r in rows:
         if r['source'].startswith('NCSES'):
@@ -79,7 +79,7 @@ def verify():
             if r['group_id']=='16':assert '94-99' not in expression
             checked+=1
     result={'verification':'passed','native_observations':len(rows),'source_files_hashed':len(sources),'aligned_group_observations':checked,
-            'checks':['source_cells_and_exact_year_FX','SGP_scope_difference_preserved','RIE_2023_clusters_and_total','ONS_performer_sheet_3','suppression_not_zero','manufacturing_reconciliation_both_classifications','group_16_excludes_U'],
+            'checks':['source_cells_and_exact_year_FX','SGP_scope_difference_preserved','RIE_2024_clusters_and_total','ONS_performer_sheet_3','suppression_not_zero','manufacturing_reconciliation_both_classifications','group_16_excludes_U'],
             'native_sha256':digest(DATA/'government_industry_explorer.json')}
     (DATA/'government_industry_verification.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8');print(json.dumps(result,indent=2))
 

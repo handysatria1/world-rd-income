@@ -20,9 +20,9 @@ if(process.argv.includes("--built")){
   assert.equal(examples.find(r=>r.iso==="SGP").row.status,"reported_total_only");
   assert.equal(examples.find(r=>r.iso==="SGP").row.remainingShare,100);
   assert(examples.find(r=>r.iso==="ES-PV").row.remainingShare<100);
-  const singapore=core.select(built,["SGP"],"2023","composition")[0];
+  const singapore=core.select(built,["SGP"],"2024","composition")[0];
   assert.equal(singapore.row.source,"SGP_RIE");
-  assert.equal(singapore.row.assignedLocal[2],2316260000);
+  assert(Math.abs(singapore.row.assignedLocal[2]-2832910000)<1);  // RIE 2024: R&D + information & communications
   assert(singapore.row.complete.every(v=>v===false));
   assert.equal(core.available(singapore.row,"intensity"),false);
   assert.equal(singapore.row.nativeRows.length,16);
