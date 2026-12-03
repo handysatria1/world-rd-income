@@ -58,6 +58,9 @@ if(process.argv.includes("--built")){
   close(ukFunding.intensity,(2.96+2.81+2.73+2.72+2.71)/5);
   assert.ok(ukFunding.intensitySource.startsWith("ONS"));
   assert.ok(ukFunding.intensityAnnual.every(r=>r.sources[0].file.startsWith("ons_")));
-  assert.equal(bd.select(data,{...opts,rdEnd:2024,strict:true,chart:"research_share",sector:"GOV",countries:["GBR"]}).rows[0].total,null);
+  // UK government-performed research types: absent until the OECD published them (first seen in the Dec 2026 build).
+  // Whenever a total appears it must come from the OECD type-of-R&D table, never from ONS GovERD Table 10 (net expenditure).
+  const ukGov=bd.select(data,{...opts,rdEnd:2024,strict:true,chart:"research_share",sector:"GOV",countries:["GBR"]}).rows[0];
+  if(ukGov.total!=null)for(const p of ukGov.parts)assert.ok(p.annual.every(c=>c.source_file==="gerd_research_history.csv"),"UK GOV research types must come from OECD TORD");
   console.log("Official-source checks passed: ONS capital separation and intensity, Eustat partial categories, UK government missingness.");
 }
