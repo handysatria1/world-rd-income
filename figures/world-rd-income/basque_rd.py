@@ -102,7 +102,8 @@ def load_basque(raw: Path, manifest: dict) -> tuple[dict, list[dict], list[dict]
                 if decimals is None:
                     px = (raw / f"eustat_{key}.px").read_bytes()
                     decimals = int(re.search(rb"(?:^|\n)DECIMALS=(\d+);", px)[1])
-                    assert b'UNITS[en]="thousand euro";' in px
+                    # Eustat relabelled the unit in November 2026 ("thousand euro" -> "Thousands of euros"); same unit.
+                    assert re.search(rb'UNITS\[en\]="thousands? (?:of )?euros?";', px, re.I), "Inspect new Eustat unit"
                 assert decimals == 0
                 field_key = next(k for k in coordinates if k not in {"naturaleza", "periodo"})
                 assert coordinates[field_key] in FIELD_MAP

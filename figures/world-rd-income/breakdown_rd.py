@@ -115,12 +115,13 @@ def load_breakdowns(raw: Path, manifest: dict, countries: dict) -> dict:
     assert meta[1]["values"] == list(funding_map) and meta[1]["valueTexts"] == ["Total", "Public Administrations", "Higher education teaching", "Businesses", "Private non profit making institutions", "Coming from abroad"]
     px = (raw / "eustat_rd_funding.px").read_bytes()
     decimals = int(re.search(rb"(?:^|\n)DECIMALS=(\d+);", px)[1])
-    assert b'UNITS[en]="thousands euro";' in px and decimals == 0
+    # Eustat relabelled the unit in November 2026 ("thousands euro" -> "Thousands of euros"); same unit.
+    assert re.search(rb'UNITS\[en\]="thousands? (?:of )?euros?";', px, re.I) and decimals == 0
     for coords, labels, value, status, dataset in px_rows(raw / "eustat_rd_funding.json"):
         year = int(coords["periodo"])
         if not 2000 <= year <= 2025:
             continue
-        assert "thousand euro" in dataset["label"] and status in {"", ".", "-"}
+        assert "thousand euro" in dataset["label"] and status in {"", ".", "-", ":"}  # ':' (not available) first seen Nov 2026, always with a null value
         assert not status or value is None
         assert value is None or value >= 0
         for basis, divisor, source, method in [
@@ -166,7 +167,7 @@ def load_breakdowns(raw: Path, manifest: dict, countries: dict) -> dict:
                 "source_status": status, "source_locator": "PX_043201_cid_res05: " + str(coords), "reference_period": str(year),
                 "methodology_note": "Only total and separately reported capital are available. Basic/applied/experimental split not published in the accessed tables. Grey remainder is unclassified current expenditure. Business + PNP are combined."})
     cost_px = (raw / "eustat_rd_cost.px").read_bytes()
-    assert b'UNITS[en]="thousands euro";' in cost_px and re.search(rb"(?:^|\n)DECIMALS=(\d+);", cost_px)[1] == b"0"
+    assert re.search(rb'UNITS\[en\]="thousands? (?:of )?euros?";', cost_px, re.I) and re.search(rb"(?:^|\n)DECIMALS=(\d+);", cost_px)[1] == b"0"
     official, official_funding, intensity, uk_conversions = load_official(raw, rows)
     # Preserve the differently defined OECD estimates in their own export.
     replaced = lambda r: r["iso3"] == "GBR" and r["breakdown"] == "research" and r["sector_code"] == "BES" and 2022 <= r["year"] <= 2024
@@ -266,7 +267,7 @@ def official_funding_comparison(dataset):
 
 DEFINITIONS = {
     "scope": "Two independent cubes: performer x funder and performer x type of R&D. They do NOT establish funder x type. GOV research means government-performed, not government-funded research.",
-    "amounts": "OECD reported millions x 1e6; Eustat thousand EUR x 1000. Null includes missing/restricted/included elsewhere. Eustat '.' and '-' symbols accompany null; their specific meaning is unresolved and neither is converted to zero. Absence is not zero. Detailed subcategories overlap parents and must not be stacked with them.",
+    "amounts": "OECD reported millions x 1e6; Eustat thousand EUR x 1000. Null includes missing/restricted/included elsewhere. Eustat '.', '-' and ':' symbols accompany null; their specific meaning is unresolved and neither is converted to zero. Absence is not zero. Detailed subcategories overlap parents and must not be stacked with them.",
     "window": "For each bar, find categories with at least one numeric observation in the requested window. Use the intersection of their numeric years and the reported total's years. Never average different components over different years. Strict mode requires all requested years. Economies may have different common-year subsets; labels and exports disclose these.",
     "composition": "Default: 100 x sum(category amounts) / sum(reported total amounts) over common years (ratio of means). Optional: arithmetic mean of same-year category/total percentages. These differ when total spending changes. No renormalization of known categories. Undefined shares for zero/nonpositive totals stay null.",
     "incomplete_categories": "A category absent throughout the window remains null. A bar can show the other categories with a labelled unallocated residual (reported total minus known components); this is a derived accounting gap, not a classified observation. Negative discrepancies are retained. Complete-year coverage does not imply complete categories.",
