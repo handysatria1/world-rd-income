@@ -1,6 +1,10 @@
 """Independent normalized-cell checks against original JSON-stat arrays and XLSX cells."""
+import csv
 import json
+import re
+from io import TextIOWrapper
 from pathlib import Path
+from zipfile import ZipFile
 from openpyxl import load_workbook
 from openpyxl.utils.cell import coordinate_from_string, column_index_from_string
 
@@ -51,16 +55,31 @@ def verify():
     assert region['indicatorMetadata']['population']['updated'] == ''
     assert region['contextIndicators']['pctPatents']['series']['2022']['v'] == 1.37894844206889
     assert region['contextIndicators']['internationalPublications']['series']['2024']['v'] == 2008.3808272172
-    # Independently check every loaded WDI population record, including missing cells.
-    observations = json.loads((ROOT / 'data/income_raw/population.json').read_text('utf-8'))[1]
-    population_checks = 0
+    # Independently check every loaded WDI population cell against the archived WDI bulk CSV (the income build's source
+    # since the WDI bulk-download switch; the former per-indicator population.json no longer exists).
+    cells = {}
     for country in data['countries']:
         if country.get('region'):
             continue
         for year, cell in country['series'].get('population', {}).items():
-            source = observations[cell['record']-1]
-            assert (source['countryiso3code'], source['date'], source['value']) == (country['iso'], year, cell['v'])
-            population_checks += 1
+            m = re.fullmatch(r'(.+):row (\d+), column (\d+) \((\d{4})\)', cell['record'])
+            assert m and m[4] == year, cell['record']
+            cells.setdefault(int(m[2]), []).append((country['iso'], year, int(m[3]), m[1], cell['v']))
+    population_checks = 0
+    with ZipFile(ROOT / 'data/income_raw/wdi_csv.zip') as archive:
+        member = next(n for n in archive.namelist() if n.rsplit('/', 1)[-1].upper() == 'WDICSV.CSV')
+        with TextIOWrapper(archive.open(member), encoding='utf-8-sig', newline='') as stream:
+            reader = csv.reader(stream)
+            header = next(reader)
+            for row_number, row in enumerate(reader, 2):  # streamed: the WDI file is large
+                for iso, year, column, source_member, value in cells.pop(row_number, []):
+                    assert source_member == member and header[column - 1] == year
+                    assert row[header.index('Indicator Code')] == 'SP.POP.TOTL' and row[header.index('Country Code')] == iso
+                    raw_value = row[column - 1].strip()
+                    assert value == (None if raw_value in {'', '..'} else float(raw_value)), (iso, year)
+                    population_checks += 1
+    assert not cells, 'Population records point past the end of the WDI file'
+    assert population_checks
     report = {'verification': 'passed', 'Eustat_cells_checked': checks, 'WDI_population_cells_checked': population_checks,
               'basque_2024_population': region['series']['population']['2024']['v'],
               'basque_2024_researchers_per_million': 17296.2 / region['series']['population']['2024']['v'] * 1e6}
