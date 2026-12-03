@@ -19,7 +19,9 @@ SOURCES = {
     'singstat_M355181_metadata.json': 'https://tablebuilder.singstat.gov.sg/api/table/metadata/M355181',
     'singstat_M015731.json': 'https://tablebuilder.singstat.gov.sg/api/table/tabledata/M015731',
     'singstat_M015731_metadata.json': 'https://tablebuilder.singstat.gov.sg/api/table/metadata/M015731',
-    'astar_rie_catalog.html': 'https://www.a-star.edu.sg/news/national-survey-of-rie',
+    # A*STAR's survey page (https://www.a-star.edu.sg/news/national-survey-of-rie) now sits behind an AWS WAF bot
+    # challenge and cannot be archived automatically (Dec 2026). The RIE workbook, report and notes it links to are
+    # archived with their exact URLs and checksums in rd_industry_raw (see rd_industry_sources.py).
     'ons_gva_catalog.html': 'https://www.ons.gov.uk/economy/grossdomesticproductgdp/datasets/ukgdpolowlevelaggregates/current',
     'ons_gva_2026q2.xlsx': 'https://www.ons.gov.uk/file?uri=/economy/grossdomesticproductgdp/datasets/ukgdpolowlevelaggregates/current/gdplowlevelaggregates2026q2.xlsx',
     'bea_value_added.xlsx': 'https://apps.bea.gov/industry/Release/XLS/GDPxInd/ValueAdded.xlsx',
