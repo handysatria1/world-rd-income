@@ -43,8 +43,9 @@ REQUESTS = {'eustat_rd_industry.json': {'query': [{'code': 'naturaleza', 'select
 def validate(name, body):
     if name.endswith('.xlsx'):
         book = load_workbook(BytesIO(body), read_only=True, data_only=True)
-        assert 'List of Tables (2023)' in book.sheetnames
-        assert book['Table 3.1']['J19'].value == book['Table 5.1']['I37'].value == 8955.99
+        assert 'List of Tables (2024)' in book.sheetnames
+        assert book['Table 5.1']['A38'].value == 2024
+        assert book['Table 3.1']['J19'].value == book['Table 5.1']['I38'].value == 9555.35
         book.close()
     elif name.endswith('.pdf'):
         assert body.startswith(b'%PDF-')
