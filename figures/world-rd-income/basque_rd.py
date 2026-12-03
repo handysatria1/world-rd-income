@@ -85,7 +85,7 @@ def load_basque(raw: Path, manifest: dict) -> tuple[dict, list[dict], list[dict]
             if not 2000 <= year <= 2025:
                 continue
             # Unexpected classifications must be reviewed before any new build.
-            assert status in {"", "."}, f"Inspect new Eustat status before using amounts: {name}, {status}"
+            assert status in {"", ".", ":"}, f"Inspect new Eustat status before using amounts: {name}, {status}"  # ':' (not available) since Nov 2026, always with a null value
             assert not status or value is None, "A flagged numeric Eustat value requires review"
             assert value is None or Decimal(value) >= 0
             if key.startswith("gdp_"):
