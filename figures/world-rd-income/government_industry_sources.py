@@ -5,10 +5,10 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request
 from urllib.parse import urlencode
 
-from download_data import download
+from download_data import download, urlopen
 
 RAW = Path(__file__).resolve().parent / 'data/government_industry_raw'
 SOURCES = {

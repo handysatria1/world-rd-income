@@ -11,11 +11,14 @@ import hashlib
 import io
 import json
 import re
+import ssl
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
+from urllib.request import HTTPSHandler, Request, build_opener, urlopen as _urlopen
 from zipfile import ZipFile
 
 from basque_sources import SOURCES as BASQUE_SOURCES, REQUESTS as BASQUE_REQUESTS
@@ -95,6 +98,58 @@ SOURCES.update(SECTOR_FIELD_SOURCES)
 SOURCES.update(BASQUE_SOURCES)
 SOURCES.update(BREAKDOWN_SOURCES)
 SOURCES.update(OFFICIAL_SOURCES)
+
+
+# Some official servers (e.g. INE Spain, Dec 2026) send their certificate without the intermediate CA.
+# Browsers fetch the missing intermediate from the certificate's "CA Issuers" (AIA) URL; Python does not.
+# For such hosts only, fetch the intermediate the same way and add it to a verifying context. Certificate
+# and hostname verification stay fully enabled: the chain must still end at a trusted root.
+_AIA_CONTEXTS: dict[str, ssl.SSLContext] = {}
+
+
+def _missing_issuer(error: BaseException) -> bool:
+    reason = getattr(error, "reason", error)
+    return isinstance(reason, ssl.SSLCertVerificationError) and "unable to get local issuer certificate" in str(reason)
+
+
+def _aia_context(host: str, port: int = 443) -> ssl.SSLContext:
+    if host in _AIA_CONTEXTS:
+        return _AIA_CONTEXTS[host]
+    leaf = ssl.get_server_certificate((host, port), timeout=60)  # read only to locate its issuer
+    with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as handle:
+        handle.write(leaf)
+    try:
+        decoded = ssl._ssl._test_decode_cert(handle.name)  # standard-library certificate parser
+    finally:
+        Path(handle.name).unlink(missing_ok=True)
+    issuers = [u for u in decoded.get("caIssuers", ()) if u.startswith(("http://", "https://"))]
+    if not issuers:
+        raise ssl.SSLCertVerificationError(f"{host}: incomplete certificate chain and no CA Issuers URL")
+    context = ssl.create_default_context()
+    # The fetched intermediate is a chain-building aid, never a trust anchor: require the chain to reach a trusted root
+    # (Python 3.13+ enables partial-chain verification by default).
+    context.verify_flags &= ~getattr(ssl, "VERIFY_X509_PARTIAL_CHAIN", 0)
+    for url in issuers:
+        with _urlopen(Request(url, headers={"User-Agent": "world-rd-income-research/1.0"}), timeout=60) as response:
+            body = response.read()
+        pem = body.decode("ascii") if body.lstrip().startswith(b"-----BEGIN") else ssl.DER_cert_to_PEM_cert(body)
+        context.load_verify_locations(cadata=pem)
+    _AIA_CONTEXTS[host] = context
+    print(f"Completed certificate chain for {host} from {', '.join(issuers)}")
+    return context
+
+
+def urlopen(request, timeout=None):
+    """urllib.request.urlopen, completing a server's missing intermediate certificate when needed."""
+    url = request.full_url if isinstance(request, Request) else request
+    try:
+        return _urlopen(request, timeout=timeout)
+    except URLError as error:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not _missing_issuer(error):
+            raise
+        context = _aia_context(parts.hostname, parts.port or 443)
+        return build_opener(HTTPSHandler(context=context)).open(request, timeout=timeout)
 
 
 def uis_archive_url(body: bytes) -> str:
