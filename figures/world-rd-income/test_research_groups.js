@@ -60,13 +60,13 @@ if(process.argv.includes('--built')){
   for(const r of data.rows){const k=r.iso3+'/'+r.year;if(!index.has(k))index.set(k,[]);index.get(k).push(r);}
   assert.equal(core.groups(data.groups,'Manufacturing').length,5);assert.equal(core.groups(data.groups,'Services').length,7);
   const current=core.pairedSelect(index,['SGP','GBR'],'latest',core.groups(data.groups,'Manufacturing'),'amount');
-  assert.equal(current[0].berdYear,2023);assert.equal(current[0].gvaYear,2022);
+  assert.equal(current[0].berdYear,2024);assert.equal(current[0].gvaYear,2022);  // Singapore: RIE 2024 industry R&D
   assert.equal(current[1].berdYear,2024);assert.equal(current[1].gvaYear,2025);
   assert(current.flatMap(a=>a.rows).every(r=>r.berd_percent_gva===null));
   const six=JSON.parse(fs.readFileSync('data/research_six_group_explorer.json','utf8')),sixIndex=new Map();
   for(const r of six.rows){const k=r.iso3+'/'+r.year;if(!sixIndex.has(k))sixIndex.set(k,[]);sixIndex.get(k).push(r);}
   const sixLatest=core.pairedSelect(sixIndex,['SGP','GBR'],'latest',core.groups(six.groups,'Manufacturing'),'amount');
-  assert.equal(sixLatest[0].berdYear,2023);assert.equal(sixLatest[1].gvaYear,2025);assert.equal(six.groups.length,6);
+  assert.equal(sixLatest[0].berdYear,2024);assert.equal(sixLatest[1].gvaYear,2025);assert.equal(six.groups.length,6);
   let checked=0,withheld=0;
   for(const iso of data.countries.map(c=>c.iso))for(const g of data.groups){
     const a=index.get(iso+'/2000')?.find(r=>r.group_id===g.id),b=index.get(iso+'/2022')?.find(r=>r.group_id===g.id);
