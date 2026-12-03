@@ -33,7 +33,67 @@ const ResearchGroups=(()=>{
       return {iso,year,gvaYear,berdYear,rows};
     });
   }
-  function yearLabel(a){return a.gvaYear!==undefined?`GVA ${a.gvaYear??'unavailable'} · R&D ${a.berdYear??'unavailable'}`:String(a.year??'no usable year');}
+  // R&D as an average over a window of years ending in the GVA year (e.g. GVA 2023 with R&D averaged over 2019-2023).
+  // Each industry group averages the years in the window that have a usable BERD observation, so gaps in R&D reporting
+  // do not leave the group empty. Ratios and cross-metric context stay withheld because the inputs cover different years.
+  // If a group has no R&D in the window, the nearest later R&D year (up to `ahead` years after the GVA year) is used instead
+  // and flagged, e.g. Singapore GVA 2022 with R&D 2023.
+  function averagedSelect(byKey,ids,mode,selectedGroups,measure,span=5,ahead=2){
+    const [gm,bm]=measures(measure);
+    const hasGva=rows=>rows?.some(r=>selectedGroups.some(g=>g.id===r.group_id)&&finite(r[gm.key]));
+    const berdIn=(iso,year)=>{for(let y=year-span+1;y<=year+ahead;y++){if(byKey.get(iso+'/'+y)?.some(r=>selectedGroups.some(g=>g.id===r.group_id)&&finite(r[bm.key])))return true;}return false;};
+    const accept=iso=>year=>hasGva(byKey.get(iso+'/'+year))&&berdIn(iso,year);
+    const years=[...new Set([...byKey.keys()].map(k=>Number(k.split('/')[1])).filter(finite))].sort((a,b)=>b-a);
+    const common=mode==='common'?years.find(y=>ids.length&&ids.every(iso=>accept(iso)(y))):null;
+    return ids.map(iso=>{
+      const gvaYear=(mode==='latest'?years.find(y=>accept(iso)(y)):mode==='common'?common:Number(mode))??null;
+      const start=gvaYear==null?null:gvaYear-span+1;
+      const rows=selectedGroups.map(g=>{
+        const gva=gvaYear==null?null:(byKey.get(iso+'/'+gvaYear)||[]).find(r=>r.group_id===g.id);
+        const obs=[];
+        const find=y=>(byKey.get(iso+'/'+y)||[]).find(r=>r.group_id===g.id&&finite(r[bm.key]));
+        if(gvaYear!=null)for(let y=start;y<=gvaYear;y++){const r=find(y);if(r)obs.push(r);}
+        let fallback=false;
+        if(gvaYear!=null&&!obs.length)for(let y=gvaYear+1;y<=gvaYear+ahead;y++){const r=find(y);if(r){obs.push(r);fallback=true;break;}}
+        const base=gva||obs.at(-1);
+        if(!base)return null;
+        const row=Object.fromEntries(Object.keys(base).map(k=>[k,null]));
+        for(const k of ['iso3','economy','group_id','research_group','sector'])row[k]=base[k];
+        for(const [k,v]of Object.entries(gva||{}))if(k.startsWith('gva_'))row[k]=v;
+        const avg=key=>{const v=obs.map(r=>r[key]).filter(finite);return v.length===obs.length&&v.length?v.reduce((a,b)=>a+b,0)/v.length:null;};
+        const used=obs.map(r=>r.year);
+        row.year=null;row.gva_year=gvaYear;row.employment_year=null;
+        row.berd_year=fallback?`${used[0]} (nearest year; no R&D in ${start}–${gvaYear})`:used.length?`${start}–${gvaYear} average (${used.length} of ${span} years: ${used.join(', ')})`:`${start}–${gvaYear} average (no observations)`;
+        row.berd_years_used=used.join(';');row.berd_years_count=fallback?0:used.length;row.berd_average_window=`${start}-${gvaYear}`;row.berd_nearest_year=fallback?used[0]:null;
+        if(used.length){
+          for(const k of ['berd_assigned_usd','berd_share_percent'])row[k]=avg(k);
+          const currencies=[...new Set(obs.map(r=>r.berd_currency))];
+          row.berd_currency=currencies.length===1?currencies[0]:null;row.berd_assigned_local=currencies.length===1?avg('berd_assigned_local'):null;
+          row.berd_coverage=obs.every(r=>r.berd_coverage==='complete')?'complete':'partial';
+          row.berd_source=[...new Set(obs.map(r=>r.berd_source).filter(Boolean))].join('; ');
+          row.berd_scope=[...new Set(obs.map(r=>r.berd_scope).filter(Boolean))].join('; ');
+          row.berd_flags=[...new Set(obs.map(r=>r.berd_flags).filter(Boolean))].join('; ')||null;
+        }else row.berd_coverage='unavailable';
+        const last=obs.at(-1)?.details?.BERD;
+        row.details={GVA:gva?.details?.GVA||{expression:'{}',missing:'No usable source year',note:'No observation.'},
+          BERD:used.length?{expression:`mean of ${used.length} annual values (${used.join(', ')}); latest: ${last?.expression||'{}'}`,missing:last?.missing||'',note:fallback?`No R&D observation in ${start}–${gvaYear}; the nearest later year (${used[0]}) is used instead.`:`Simple average of the years with an observation in ${start}–${gvaYear}. US$ values are averages of each year's current-US$ amounts, converted at that year's exchange rate.${obs.some(r=>r.berd_coverage!=='complete')?' At least one year has partial coverage.':''}`}
+            :{expression:'{}',missing:'No usable source year',note:`No observation in ${start}–${gvaYear}.`}};
+        for(const k of ['berd_percent_gva','berd_usd_per_worker','gva_usd_per_worker'])row[k]=null;
+        row.join_rule=fallback?`GVA in ${gvaYear}; BERD from nearest later year ${used[0]}; ratios and cross-metric context withheld`:`GVA in ${gvaYear}; BERD averaged over ${start}-${gvaYear}; ratios and cross-metric context withheld`;
+        return row;
+      }).filter(Boolean);
+      const counts=rows.map(r=>r.berd_years_count).filter(c=>c>0),nearest=[...new Set(rows.map(r=>r.berd_nearest_year).filter(finite))];
+      return {iso,year:null,gvaYear,berdYear:null,nearest,berdWindow:gvaYear==null?null:[start,gvaYear],berdYearsMin:counts.length?Math.min(...counts):0,berdYearsMax:counts.length?Math.max(...counts):0,span,rows};
+    });
+  }
+  function yearLabel(a){
+    if(a.berdWindow!==undefined){
+      if(!a.berdWindow)return 'GVA unavailable · R&D average unavailable';
+      const n=a.berdYearsMin===a.berdYearsMax?a.berdYearsMax:`${a.berdYearsMin}–${a.berdYearsMax}`,near=a.nearest?.length?a.nearest.join(', '):null;
+      if(!a.berdYearsMax&&near)return `GVA ${a.gvaYear} · R&D ${near} (nearest year; no R&D in ${a.berdWindow[0]}–${a.berdWindow[1]})`;
+      return `GVA ${a.gvaYear} · R&D average ${a.berdWindow[0]}–${a.berdWindow[1]} (${n} of ${a.span} years)`+(near?` · R&D ${near} for groups with no data in the window`:'');
+    }
+    return a.gvaYear!==undefined?`GVA ${a.gvaYear??'unavailable'} · R&D ${a.berdYear??'unavailable'}`:String(a.year??'no usable year');}
   function rank(items,key){return [...items].sort((a,b)=>{
     const x=a.row?.[key],y=b.row?.[key];
     return finite(x)&&finite(y)?y-x:finite(x)?-1:finite(y)?1:0;
@@ -48,6 +108,6 @@ const ResearchGroups=(()=>{
     else if(mode!=='share'&&a<=0)reason='Percentage change needs a positive starting value';
     return {value:reason?null:mode==='share'?b-a:(b-a)/a*100,unit,reason,start:a??null,end:b??null};
   }
-  return {finite,pairedLayouts,groups,measures,usable,select,pairedSelect,yearLabel,rank,change};
+  return {finite,pairedLayouts,groups,measures,usable,select,pairedSelect,averagedSelect,yearLabel,rank,change};
 })();
 if(typeof module!=='undefined')module.exports=ResearchGroups;

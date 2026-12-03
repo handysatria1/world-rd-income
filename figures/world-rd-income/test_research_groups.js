@@ -27,6 +27,34 @@ assert.equal(latest.rows[0].gva_assigned_usd,150);assert.equal(latest.rows[0].be
 assert.equal(latest.rows[0].berd_percent_gva,null);assert.equal(latest.rows[0].employment_year,null);
 assert.equal(core.pairedSelect(independent,['AAA','BBB'],'common',groups,'amount')[0].year,2000);
 assert.equal(core.pairedSelect(independent,['AAA'],'2025',groups,'amount')[0].rows[0].berd_assigned_usd,null);
+// R&D averaged over a window ending in the GVA year: GVA 2023 with R&D 2019-2023, using only years with data.
+{
+  const r=(year,gva,berd,cov='complete')=>({...row,year,gva_assigned_usd:gva,berd_assigned_usd:berd,gva_share_percent:gva==null?null:20,berd_share_percent:berd==null?null:10,berd_coverage:cov,berd_currency:'XXX',berd_assigned_local:berd});
+  const win=new Map([['AAA/2018',[r(2018,90,100)]],['AAA/2019',[r(2019,95,6)]],['AAA/2021',[r(2021,99,8,'partial')]],['AAA/2023',[r(2023,120,10)]],['AAA/2024',[r(2024,130,null)]],['AAA/2025',[r(2025,null,null)]]]);
+  const five=core.averagedSelect(win,['AAA'],'2023',groups,'amount',5)[0];
+  assert.equal(five.gvaYear,2023);assert.deepEqual(five.berdWindow,[2019,2023]);
+  assert.equal(five.rows[0].gva_assigned_usd,120);
+  assert.equal(five.rows[0].berd_assigned_usd,8); // (6+8+10)/3; 2018 lies outside the window
+  assert.equal(five.rows[0].berd_years_count,3);assert.equal(five.rows[0].berd_coverage,'partial');
+  assert.equal(five.rows[0].berd_assigned_local,8);assert.equal(five.rows[0].berd_percent_gva,null);
+  assert.equal(core.yearLabel(five),'GVA 2023 · R&D average 2019–2023 (3 of 5 years)');
+  const latestAvg=core.averagedSelect(win,['AAA'],'latest',groups,'amount',5)[0];
+  assert.equal(latestAvg.gvaYear,2024);assert.equal(latestAvg.rows[0].berd_assigned_usd,9); // 2020-2024: (8+10)/2
+  const three=core.averagedSelect(win,['AAA'],'2019',groups,'amount',3)[0];
+  assert.equal(three.rows[0].berd_assigned_usd,(100+6)/2);assert.equal(three.rows[0].berd_coverage,'complete');
+  assert.equal(core.averagedSelect(win,['AAA'],'2010',groups,'amount',5)[0].rows.length,0);
+  assert.equal(core.averagedSelect(new Map([...win,['BBB/2019',[{...r(2019,50,5),iso3:'BBB'}]]]),['AAA','BBB'],'common',groups,'amount',5)[0].gvaYear,2019);
+}
+// No R&D in the window: use the nearest later year (at most two years after the GVA year), e.g. GVA 2022 with R&D 2023.
+{
+  const r=(year,gva,berd,cov='complete')=>({...row,iso3:'SGP',year,gva_assigned_usd:gva,berd_assigned_usd:berd,gva_share_percent:gva==null?null:20,berd_share_percent:berd==null?null:10,berd_coverage:cov});
+  const sg=new Map([['SGP/2013',[r(2013,80,1)]],['SGP/2017',[r(2017,90,null)]],['SGP/2022',[r(2022,100,null)]],['SGP/2023',[r(2023,null,2,'partial')]]]);
+  const near=core.averagedSelect(sg,['SGP'],'latest',groups,'amount',5)[0];
+  assert.equal(near.gvaYear,2022);assert.equal(near.rows[0].berd_assigned_usd,2);assert.equal(near.rows[0].berd_nearest_year,2023);
+  assert.equal(core.yearLabel(near),'GVA 2022 · R&D 2023 (nearest year; no R&D in 2018–2022)');
+  assert.equal(core.averagedSelect(sg,['SGP'],'2017',groups,'amount',5)[0].rows[0].berd_assigned_usd,1); // window 2013-2017 has data
+  assert.equal(core.averagedSelect(sg,['SGP'],'2020',groups,'amount',5)[0].rows[0]?.berd_assigned_usd??null,null); // 2023 is three years after 2020
+}
 if(process.argv.includes('--built')){
   const data=JSON.parse(fs.readFileSync('data/research_group_explorer.json','utf8')),index=new Map();
   for(const r of data.rows){const k=r.iso3+'/'+r.year;if(!index.has(k))index.set(k,[]);index.get(k).push(r);}

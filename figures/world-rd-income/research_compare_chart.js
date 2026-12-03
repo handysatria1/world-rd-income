@@ -4,7 +4,7 @@ const ResearchCompare=(()=>{
   const number=v=>v===0?'0':Math.abs(v)<.01?v.toExponential(1):Number(v).toLocaleString('en',{maximumFractionDigits:2});
   function render({data,state,selected,groups,layout,mode,sector,host,n,txt,drawBar,inspect}){
     const measures=ResearchGroups.measures(mode),width=Math.max(560,Math.min(1500,host.clientWidth)),columns=width>=1100?2:1,pw=(width-40)/columns;
-    const labelWidth=Math.min(245,pw*.43),rowHeight=69,panels=layout==='industries'?groups.map(g=>({title:g.id+' · '+g.label,subtitle:'Separate observation years shown',items:selected.map(a=>({label:(state.names[a.iso]||a.iso)+' · '+ResearchGroups.yearLabel(a),row:a.rows.find(r=>r.group_id===g.id)}))})):selected.map(a=>({title:state.names[a.iso]||a.iso,subtitle:ResearchGroups.yearLabel(a),items:groups.map(g=>({label:g.id+' · '+g.label,row:a.rows.find(r=>r.group_id===g.id)}))}));
+    const labelWidth=Math.min(245,pw*.43),rowHeight=69,panels=layout==='industries'?groups.map(g=>({title:g.id+' · '+g.label,subtitle:selected.some(a=>a.berdWindow)?'GVA year and R&D averaging window shown':'Separate observation years shown',items:selected.map(a=>({label:(state.names[a.iso]||a.iso)+' · '+ResearchGroups.yearLabel(a),row:a.rows.find(r=>r.group_id===g.id)}))})):selected.map(a=>({title:state.names[a.iso]||a.iso,subtitle:ResearchGroups.yearLabel(a),items:groups.map(g=>({label:g.id+' · '+g.label,row:a.rows.find(r=>r.group_id===g.id)}))}));
     const count=layout==='industries'?selected.length:groups.length,ph=110+Math.max(1,count)*rowHeight,plotBottom=140+Math.ceil(panels.length/columns)*ph;
     const history=layout==='history',changeHeight=history?100+Math.ceil(2/columns)*(110+groups.length*48):0,height=Math.max(360,plotBottom+changeHeight+160);
     const svg=n('svg',{xmlns:'http://www.w3.org/2000/svg',width,height,viewBox:`0 0 ${width} ${height}`,role:'img','aria-label':labels[layout],'font-family':'Arial, sans-serif'});
@@ -76,7 +76,7 @@ const ResearchCompare=(()=>{
       });
     }
     let footer=height-133;
-    for(const text of ['Handy Satria · Official agencies and OECD. Latest GVA and R&D years selected independently; same-year currency inputs.',
+    for(const text of [(selected.some(a=>a.berdWindow)?`Handy Satria · Official agencies and OECD. Business R&D is a ${selected.find(a=>a.berdWindow)?.span}-year average ending in the GVA year (years with data only); US$ values converted at each year's exchange rate.`:'Handy Satria · Official agencies and OECD. Latest GVA and R&D years selected independently; same-year currency inputs.'),
       'BERD is assigned business R&D, not total national R&D. Basque: companies + PNPI; Singapore RIE: S&T only.',
       history?'Changes require complete endpoints with matching source and scope. Source flags remain in the inspector and CSV.':'GVA shares: A–T total. BERD shares: reported industry R&D total, including any unallocated activities.',
         (data.groups.length===6?'Six sectors cover A–T.':'Group 16 = R–T.')+' Partial sums are hatched. Hover over, focus on or select a bar to display its source calculation and flags.'])footer+=lines(20,footer,text,width-40,11,'#526777')+4;
