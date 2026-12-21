@@ -8,6 +8,7 @@ import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.error import HTTPError
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -65,11 +66,23 @@ def validate(name, body):
         assert json.loads(body)['openapi']
 
 
-def refresh_inputs(refresh=False, import_cache: Path | None = None):
+def previous_response(fallback: Path | None, name, url, query):
+    """A checksum-verified UNIDO response from the last published build, when UNIDO blocks this run."""
+    if not fallback or not (fallback / 'manifest.json').exists() or not (fallback / name).exists():
+        return None
+    info = json.loads((fallback / 'manifest.json').read_text('utf-8')).get(name)
+    if not info or info['url'] != url or json.loads(info.get('request_body', 'null')) != query:
+        return None
+    body = (fallback / name).read_bytes()
+    assert hashlib.sha256(body).hexdigest() == info['sha256'], name
+    return body, {**info, 'reused_from_previous_build': True}
+
+
+def refresh_inputs(refresh=False, import_cache: Path | None = None, fallback: Path | None = None):
     RAW.mkdir(parents=True, exist_ok=True)
     manifest_path = RAW / 'manifest.json'
     old = json.loads(manifest_path.read_text('utf-8')) if manifest_path.exists() else {}
-    pending, manifest = {}, {}
+    pending, manifest, reused_names = {}, {}, []
 
     def obtain(name, url, query=None):
         if name in manifest:
@@ -89,7 +102,16 @@ def refresh_inputs(refresh=False, import_cache: Path | None = None):
             assert hashlib.sha256(body).hexdigest() == info['sha256']
             pending[name] = body
         else:
-            body, info = download(url, query)
+            try:
+                body, info = download(url, query)
+            except HTTPError as error:
+                # stat.unido.org sits behind a Cloudflare bot challenge (HTTP 403) for GitHub runners (Dec 2026).
+                # Reuse the previous build's verified response, flagged in the manifest, instead of failing.
+                reused = previous_response(fallback, name, url, query) if url.startswith(UNIDO) and error.code == 403 else None
+                if not reused:
+                    raise
+                body, info = reused
+                reused_names.append(name)
             pending[name] = body
         validate(name, body)
         manifest[name] = info
@@ -124,6 +146,8 @@ def refresh_inputs(refresh=False, import_cache: Path | None = None):
     temporary = manifest_path.with_suffix('.download')
     temporary.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     temporary.replace(manifest_path)
+    if reused_names:
+        print(f'::warning::UNIDO blocked this run (HTTP 403); reused {len(reused_names)} verified responses from the previous build', flush=True)
     print(f'Archived {len(manifest)} verified industry-source responses', flush=True)
 
 
@@ -131,5 +155,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--refresh', action='store_true')
     parser.add_argument('--import-cache', type=Path, help='Import checksum-verified discovery responses')
+    parser.add_argument('--fallback', type=Path, help="Previous build's data/industry_raw, used only when UNIDO answers 403")
     args = parser.parse_args()
-    refresh_inputs(args.refresh, args.import_cache)
+    refresh_inputs(args.refresh, args.import_cache, args.fallback)
