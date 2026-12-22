@@ -46,7 +46,8 @@ def verify():
     for b in books.values():b.close()
     assert all(r['amount_local'] is None for r in rows if r['value_reported'] in ['[c]','[x]'])
     by={(r['source'],r['year'],r['activity_code']):r for r in rows}
-    same(by['SingStat M354861',2025,'1']['amount_local'],132813.8e6)
+    # SingStat revised M354861 2025 Total Manufacturing on 21 Dec 2026 (S$134,577.5m, was 132,813.8m).
+    same(by['SingStat M354861',2025,'1']['amount_local'],134577.5e6)
     same(by['SingStat M015731',2025,'1.1.1']['amount_local'],137611.7e6)
     assert by['SingStat M354861',2025,'1']['scope']!=by['SingStat M015731',2025,'1.1.1']['scope']
     same(sum(r['amount_local'] for r in rows if r['source']=='SGP_RIE' and r['activity_code'] in [f'RIE_{n:02}' for n in range(7,13)]),4508.41e6)  # RIE 2024 Table 3.1 J7:J12
